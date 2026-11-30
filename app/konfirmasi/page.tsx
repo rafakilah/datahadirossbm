@@ -3,13 +3,33 @@
 import { useState } from "react";
 
 type Jawaban = { status: string; alasan: string; rinci: string; jam: string };
+type JawabanTersimpan = Jawaban & { adaBukti: boolean };
 type Data = {
-  peserta: { nim: string; kode: string; nama: string; kelompok: string; jawaban: Jawaban };
+  peserta: { nim: string; kode: string; nama: string; kelompok: string; jawaban: JawabanTersimpan };
   form: { open: boolean; message: string };
   opsi: { status: string[]; alasan: string[] };
 };
 
 const BUTUH_JAM = ["Menyusul", "Meninggalkan lebih awal"];
+const MAX_BYTES = 4 * 1024 * 1024;
+
+/** Kecilkan foto (sisi terpanjang 1600 px, JPEG) supaya muat di batas upload. PDF dan HEIC dikirim apa adanya. */
+async function siapkanFile(f: File): Promise<File> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(f.type) || f.size < 1.5 * 1024 * 1024) return f;
+  try {
+    const img = await createImageBitmap(f);
+    const skala = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width * skala);
+    canvas.height = Math.round(img.height * skala);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    if (!blob) return f;
+    return new File([blob], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return f;
+  }
+}
 
 export default function KonfirmasiPage() {
   const [nim, setNim] = useState("");
@@ -18,12 +38,14 @@ export default function KonfirmasiPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sukses, setSukses] = useState("");
+  const [file, setFile] = useState<File | null>(null);
 
   async function cari(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setSukses("");
     setData(null);
+    setFile(null);
     setLoading(true);
     try {
       const res = await fetch("/api/peserta", {
@@ -50,13 +72,19 @@ export default function KonfirmasiPage() {
     setSukses("");
     setLoading(true);
     try {
-      const res = await fetch("/api/konfirmasi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nim: data.peserta.nim, ...form }),
-      });
-      const json = await res.json();
+      const fd = new FormData();
+      fd.set("nim", data.peserta.nim);
+      for (const [k, v] of Object.entries(form)) fd.set(k, v);
+      if (file && form.status !== "Hadir penuh") {
+        const siap = await siapkanFile(file);
+        if (siap.size > MAX_BYTES) throw new Error("Ukuran bukti maksimal 4 MB. Coba foto ulang atau kecilkan PDF-nya.");
+        fd.set("bukti", siap);
+      }
+      const res = await fetch("/api/konfirmasi", { method: "POST", body: fd });
+      const json = await res.json().catch(() => ({ error: "Gagal mengirim. Coba lagi." }));
       if (!res.ok) throw new Error(json.error ?? "Terjadi kesalahan.");
+      setData({ ...data, peserta: { ...data.peserta, jawaban: { ...form, adaBukti: json.adaBukti } } });
+      setFile(null);
       setSukses("Konfirmasi tersimpan. Kamu masih bisa mengubahnya selama form dibuka.");
     } catch (err) {
       setError((err as Error).message);
@@ -67,6 +95,7 @@ export default function KonfirmasiPage() {
 
   const bukanHadir = form.status !== "" && form.status !== "Hadir penuh";
   const butuhJam = BUTUH_JAM.includes(form.status);
+  const buktiWajib = form.status === "Tidak hadir" && !data?.peserta.jawaban.adaBukti;
 
   return (
     <main>
@@ -159,11 +188,25 @@ export default function KonfirmasiPage() {
                       <input id="jam" type="time" value={form.jam} onChange={(e) => setForm({ ...form, jam: e.target.value })} />
                     </>
                   )}
+
+                  <label htmlFor="bukti">
+                    Bukti {buktiWajib ? "(wajib)" : "(opsional)"}
+                  </label>
+                  <p className="muted" style={{ margin: "0 0 6px", fontSize: ".9rem" }}>
+                    Surat sakit, surat izin, atau dokumen lain. Foto atau PDF, maksimal 4 MB.
+                    {data.peserta.jawaban.adaBukti && " Bukti sebelumnya sudah tersimpan; upload lagi hanya kalau mau mengganti."}
+                  </p>
+                  <input
+                    id="bukti"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
                 </>
               )}
 
               <div style={{ marginTop: 16 }}>
-                <button type="submit" disabled={loading || !form.status}>
+                <button type="submit" disabled={loading || !form.status || (buktiWajib && !file)}>
                   {loading ? "Menyimpan..." : "Kirim konfirmasi"}
                 </button>
               </div>

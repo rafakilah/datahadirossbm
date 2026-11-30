@@ -11,6 +11,7 @@ type Peserta = {
   alasan: string;
   rinci: string;
   jam: string;
+  bukti: string;
 };
 type Kelompok = { nama: string; nomor: number; mentor: string[]; line: string; jumlah: number };
 type Data = { form: { open: boolean; message: string }; peserta: Peserta[]; kelompok: Kelompok[] };
@@ -100,9 +101,9 @@ export default function DashboardPage() {
   }
 
   function exportCsv() {
-    const head = ["Kode OS", "NIM", "Nama", "Kelompok", "Status", "Alasan SOP", "Alasan rinci", "Jam"];
+    const head = ["Kode OS", "NIM", "Nama", "Kelompok", "Status", "Alasan SOP", "Alasan rinci", "Jam", "Bukti"];
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [head, ...rows.map((p) => [p.kode, p.nim, p.nama, p.kelompok, statusOf(p), p.alasan, p.rinci, p.jam])]
+    const lines = [head, ...rows.map((p) => [p.kode, p.nim, p.nama, p.kelompok, statusOf(p), p.alasan, p.rinci, p.jam, p.bukti ? `${location.origin}/bukti?p=${encodeURIComponent(p.bukti)}` : ""])]
       .map((r) => r.map(esc).join(","))
       .join("\n");
     const blob = new Blob(["﻿" + lines], { type: "text/csv;charset=utf-8" });
@@ -276,6 +277,7 @@ export default function DashboardPage() {
               <th>Status</th>
               <th>Alasan SOP</th>
               <th>Jam</th>
+              <th>Bukti</th>
               <th>Alasan rinci</th>
             </tr>
           </thead>
@@ -289,6 +291,15 @@ export default function DashboardPage() {
                   <td>{p.status}</td>
                   <td>{p.alasan}</td>
                   <td>{p.jam}</td>
+                  <td>
+                    {p.bukti ? (
+                      <a href={`/bukti?p=${encodeURIComponent(p.bukti)}`} target="_blank" rel="noreferrer">
+                        Lihat
+                      </a>
+                    ) : (
+                      "-"
+                    )}
+                  </td>
                   <td style={{ whiteSpace: "normal", minWidth: 200 }}>{p.rinci}</td>
                 </tr>
               ))}

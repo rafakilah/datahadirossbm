@@ -21,7 +21,7 @@ export async function POST(req: Request) {
         kode: p.kode,
         nama: p.nama,
         kelompok: p.kelompok,
-        jawaban: { status: p.status, alasan: p.alasan, rinci: p.rinci, jam: p.jam },
+        jawaban: { status: p.status, alasan: p.alasan, rinci: p.rinci, jam: p.jam, adaBukti: Boolean(p.bukti) },
       },
       form: { open: form.open, message: form.message },
       opsi: { status: STATUS, alasan: form.config.alasanSop },

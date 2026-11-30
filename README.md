@@ -10,11 +10,19 @@ Website konfirmasi kehadiran H-1. Peserta mengisi pakai NIM, jawaban langsung ma
 
 ## Yang ditulis ke sheet
 
-- `DATA FULL` kolom E sampai H: status, alasan SOP, alasan rinci, jam (jawaban terakhir).
-- `DAFTAR HADIR DAY`: satu baris per pengiriman (waktu, NIM, kode OS, nama, kelompok, status, alasan, rinci, jam).
+- `DATA FULL` kolom E sampai I: status, alasan SOP, alasan rinci, jam, link bukti (jawaban terakhir).
+- `DAFTAR HADIR DAY`: satu baris per pengiriman (waktu, NIM, kode OS, nama, kelompok, status, alasan, rinci, jam, bukti).
+- `Rekap`: jumlah per status dan total keseluruhan, dihitung otomatis dengan rumus dari kolom E.
 - Setelah form tutup, tombol "Tandai belum konfirmasi" di dashboard mengisi `Belum konfirmasi` di kolom E untuk yang tidak mengisi.
 
 Kelompok, mentor, dan link LINE dibaca dari tab `Kelompok OS` apa adanya (format menyamping yang sekarang).
+
+## Bukti ketidakhadiran
+
+Peserta bisa upload foto atau PDF (maks 4 MB; foto besar otomatis dikecilkan di HP). Wajib untuk status
+Tidak hadir, opsional untuk Menyusul dan Meninggalkan lebih awal. File disimpan private di Vercel Blob dan
+hanya bisa dibuka lewat `/bukti?p=...` dengan kode dashboard. Selama Blob store belum dihubungkan
+(env `BLOB_READ_WRITE_TOKEN` kosong), bukti tidak diwajibkan dan upload ditolak dengan pesan yang jelas.
 
 ## Tab Config (pengganti halaman admin)
 
@@ -45,7 +53,9 @@ Perubahan di tab Config langsung berlaku tanpa deploy ulang.
    | `GOOGLE_PRIVATE_KEY` | `private_key` dari file JSON, termasuk baris BEGIN/END |
    | `DASHBOARD_KODE` | Kode bebas untuk masuk dashboard |
 
-4. Isi tab Config, set `mode_uji` ke `ya`, coba isi dengan NIM sendiri, cek sheet, lalu kembalikan ke `tidak`.
+4. **Penyimpanan bukti.** Di Vercel, buka tab Storage, Create Database, pilih Blob, akses **Private**,
+   region Singapore, lalu hubungkan ke project ini. Redeploy.
+5. Isi tab Config, set `mode_uji` ke `ya`, coba isi dengan NIM sendiri, cek sheet, lalu kembalikan ke `tidak`.
 
 ## Jalankan lokal
 

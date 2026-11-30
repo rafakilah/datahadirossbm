@@ -1,23 +1,44 @@
 import { NextResponse } from "next/server";
+import { put } from "@vercel/blob";
 import { SHEET_DATA, SHEET_LOG, STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
 import { appendValues, updateValues } from "@/lib/sheets";
 
 export const dynamic = "force-dynamic";
 
-type Body = { nim?: string; status?: string; alasan?: string; rinci?: string; jam?: string };
+const MAX_BYTES = 4 * 1024 * 1024; // batas body fungsi Vercel 4,5 MB
+const TIPE_BOLEH: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "application/pdf": "pdf",
+};
 
 const butuhJam = (s: Status) => s === "Menyusul" || s === "Meninggalkan lebih awal";
 
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => ({}))) as Body;
-  const nim = (b.nim ?? "").trim();
-  const status = (b.status ?? "").trim() as Status;
-  let alasan = (b.alasan ?? "").trim().slice(0, 200);
-  let rinci = (b.rinci ?? "").trim().slice(0, 1000);
-  let jam = (b.jam ?? "").trim();
+  let fd: FormData;
+  try {
+    fd = await req.formData();
+  } catch {
+    return bad("Data tidak terbaca. Coba lagi.");
+  }
+  const str = (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string).trim() : "");
+  const nim = str("nim");
+  const status = str("status") as Status;
+  let alasan = str("alasan").slice(0, 200);
+  let rinci = str("rinci").slice(0, 1000);
+  let jam = str("jam");
+  const fileRaw = fd.get("bukti");
+  const file = fileRaw instanceof File && fileRaw.size > 0 ? fileRaw : null;
 
   if (!/^\d{8}$/.test(nim)) return bad("NIM harus 8 digit angka.");
   if (!STATUS.includes(status)) return bad("Pilih status kehadiran.");
+  if (file) {
+    if (!TIPE_BOLEH[file.type]) return bad("Bukti harus foto (JPG, PNG, WEBP, HEIC) atau PDF.");
+    if (file.size > MAX_BYTES) return bad("Ukuran bukti maksimal 4 MB.");
+  }
 
   try {
     const { peserta, form } = await loadAll();
@@ -25,10 +46,12 @@ export async function POST(req: Request) {
     const p = peserta.find((x) => x.nim === nim);
     if (!p) return bad("NIM tidak terdaftar sebagai peserta OS SBM.", 404);
 
+    let bukti = p.bukti;
     if (status === "Hadir penuh") {
       alasan = "";
       rinci = "";
       jam = "";
+      bukti = "";
     } else {
       const daftar = form.config.alasanSop;
       if (!alasan) return bad("Pilih alasan sesuai SOP.");
@@ -39,13 +62,28 @@ export async function POST(req: Request) {
       } else {
         jam = "";
       }
+      const storageSiap = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+      if (file && !storageSiap) return bad("Upload bukti belum aktif. Hubungi panitia.", 503);
+      if (storageSiap && status === "Tidak hadir" && !file && !bukti) {
+        return bad("Upload bukti (misalnya surat sakit) untuk status Tidak hadir.");
+      }
+      if (file) {
+        const ext = TIPE_BOLEH[file.type];
+        const saved = await put(`bukti/${p.nim}/${p.kode || p.nim}.${ext}`, file, {
+          access: "private",
+          addRandomSuffix: true,
+          contentType: file.type,
+        });
+        bukti = saved.pathname;
+      }
     }
 
-    await updateValues(`'${SHEET_DATA}'!E${p.row}:H${p.row}`, [[status, alasan, rinci, jam]]);
-    await appendValues(`'${SHEET_LOG}'!A:I`, [
-      [nowJakarta().stamp, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam],
+    const link = bukti ? `${new URL(req.url).origin}/bukti?p=${encodeURIComponent(bukti)}` : "";
+    await updateValues(`'${SHEET_DATA}'!E${p.row}:I${p.row}`, [[status, alasan, rinci, jam, link]]);
+    await appendValues(`'${SHEET_LOG}'!A:J`, [
+      [nowJakarta().stamp, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link],
     ]);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, adaBukti: Boolean(bukti) });
   } catch (e) {
     console.error(e);
     return bad("Gagal menyimpan. Coba kirim lagi.", 500);

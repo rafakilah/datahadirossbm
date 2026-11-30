@@ -20,6 +20,7 @@ export type Peserta = {
   alasan: string;
   rinci: string;
   jam: string;
+  bukti: string; // pathname file di Vercel Blob
 };
 
 export type Kelompok = {
@@ -142,9 +143,17 @@ export function parsePeserta(g: Grid, kelompok: Kelompok[]): Peserta[] {
       alasan: (r[5] ?? "").toString().trim(),
       rinci: (r[6] ?? "").toString().trim(),
       jam: (r[7] ?? "").toString().trim(),
+      bukti: buktiPath((r[8] ?? "").toString().trim()),
     });
   });
   return out;
+}
+
+/** Kolom I berisi link .../bukti?p=<pathname>; ambil pathname-nya saja. */
+export function buktiPath(v: string): string {
+  if (!v) return "";
+  const m = /[?&]p=([^&]+)/.exec(v);
+  return m ? decodeURIComponent(m[1]) : v.startsWith("bukti/") ? v : "";
 }
 
 export function nowJakarta(d = new Date()) {
@@ -186,7 +195,7 @@ export function formState(config: Config, d = new Date()): FormState {
 /** Satu request ke Sheets API untuk peserta, kelompok, dan config. */
 export async function loadAll() {
   const [data, kel, cfg] = await batchGet([
-    `'${SHEET_DATA}'!A${DATA_START_ROW}:H1000`,
+    `'${SHEET_DATA}'!A${DATA_START_ROW}:I1000`,
     "'Kelompok OS'!A1:Z300",
     "Config!A1:B50",
   ]);
