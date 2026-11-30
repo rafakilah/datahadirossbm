@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { KomposisiBar, PerKelompokChart, ProgressLine } from "./charts";
 
 type Peserta = {
   kode: string;
@@ -12,6 +13,7 @@ type Peserta = {
   rinci: string;
   jam: string;
   bukti: string;
+  waktu: string;
 };
 type Kelompok = { nama: string; nomor: number; mentor: string[]; line: string; jumlah: number };
 type Data = {
@@ -219,17 +221,9 @@ export default function DashboardPage() {
         </p>
       )}
 
-      <div className="stats">
-        <div className="stat">
-          <div className="n">{rows.length}</div>
-          <div className="l">Total peserta</div>
-        </div>
-        {STATUS.map((s) => (
-          <div className="stat" key={s}>
-            <div className="n">{total[s]}</div>
-            <div className="l">{s}</div>
-          </div>
-        ))}
+      <div className={filter ? "" : "charts-2"}>
+        <KomposisiBar counts={total} total={rows.length} />
+        <ProgressLine times={rows.filter((p) => p.status && p.waktu).map((p) => p.waktu)} total={rows.length} />
       </div>
 
       <h2>Belum mengisi ({belum.length})</h2>
@@ -263,6 +257,11 @@ export default function DashboardPage() {
       {!filter && (
         <>
           <h2>Per kelompok</h2>
+          <PerKelompokChart rows={perKelompok} onPick={setFilter} />
+          <details>
+            <summary className="muted" style={{ cursor: "pointer", marginBottom: 8 }}>
+              Lihat sebagai tabel
+            </summary>
           <div className="table-wrap">
             <table>
               <thead>
@@ -295,6 +294,7 @@ export default function DashboardPage() {
               </tbody>
             </table>
           </div>
+          </details>
         </>
       )}
 

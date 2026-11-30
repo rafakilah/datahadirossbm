@@ -32,6 +32,7 @@ export type Peserta = {
   rinci: string;
   jam: string;
   bukti: string; // pathname file di Vercel Blob
+  waktu: string; // waktu jawaban terakhir, YYYY-MM-DD HH:mm:ss WIB
 };
 
 export type Kelompok = {
@@ -151,6 +152,7 @@ export function parsePeserta(master: Grid, kelompok: Kelompok[], day: Grid = [])
       rinci: j?.r[7] ?? "",
       jam: j?.r[8] ?? "",
       bukti: buktiPath(j?.r[9] ?? ""),
+      waktu: j?.r[10] ?? "",
     });
   }
   return out;
