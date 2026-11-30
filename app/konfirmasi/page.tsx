@@ -5,6 +5,7 @@ import { useState } from "react";
 type Jawaban = { status: string; alasan: string; rinci: string; jam: string };
 type JawabanTersimpan = Jawaban & { adaBukti: boolean };
 type Data = {
+  day: string;
   peserta: { nim: string; kode: string; nama: string; kelompok: string; jawaban: JawabanTersimpan };
   form: { open: boolean; message: string };
   opsi: { status: string[]; alasan: string[] };
@@ -131,6 +132,12 @@ export default function KonfirmasiPage() {
             <dd>{data.peserta.kode}</dd>
             <dt>Kelompok</dt>
             <dd>{data.peserta.kelompok || "-"}</dd>
+            {data.day && (
+              <>
+                <dt>Untuk</dt>
+                <dd>{data.day}</dd>
+              </>
+            )}
           </dl>
           <p className="muted" style={{ marginBottom: 0 }}>
             Bukan kamu? Cek lagi NIM yang diketik.

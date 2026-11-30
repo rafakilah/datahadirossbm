@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   if (!kodeValid(req)) return NextResponse.json({ error: "Kode dashboard salah." }, { status: 401 });
   const p = new URL(req.url).searchParams.get("p") ?? "";
-  if (!/^bukti\/\d{8}\/[\w.-]+$/.test(p)) return NextResponse.json({ error: "Alamat bukti tidak valid." }, { status: 400 });
+  if (!/^bukti\/(DAY-\d+\/)?\d{8}\/[\w.-]+$/.test(p)) return NextResponse.json({ error: "Alamat bukti tidak valid." }, { status: 400 });
   try {
     const res = await get(p, { access: "private" });
     if (!res || res.statusCode !== 200) return NextResponse.json({ error: "File tidak ditemukan." }, { status: 404 });

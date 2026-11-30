@@ -54,8 +54,8 @@ export async function batchGet(ranges: string[]): Promise<Grid[]> {
 }
 
 /** Tulis nilai apa adanya (RAW), jadi "08:30" tetap teks dan tidak diubah jadi jam. */
-export async function updateValues(range: string, values: Grid): Promise<void> {
-  await call(`/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+export async function updateValues(range: string, values: Grid, input: "RAW" | "USER_ENTERED" = "RAW"): Promise<void> {
+  await call(`/values/${encodeURIComponent(range)}?valueInputOption=${input}`, {
     method: "PUT",
     body: JSON.stringify({ values }),
   });
@@ -70,4 +70,18 @@ export async function appendValues(range: string, values: Grid): Promise<void> {
 
 export async function clearRanges(ranges: string[]): Promise<void> {
   await call(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges }) });
+}
+
+type Meta = { properties: { locale: string }; sheets: { properties: { sheetId: number; title: string } }[] };
+
+export async function spreadsheetMeta(): Promise<Meta> {
+  return call<Meta>(`?fields=${encodeURIComponent("properties.locale,sheets.properties(sheetId,title)")}`);
+}
+
+export async function sheetTitles(): Promise<string[]> {
+  return (await spreadsheetMeta()).sheets.map((s) => s.properties.title);
+}
+
+export async function batchUpdate(requests: unknown[]): Promise<void> {
+  await call(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests }) });
 }

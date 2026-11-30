@@ -8,9 +8,13 @@ type Config = {
   jamTutup: string;
   alasanSop: string[];
   statusForm: "otomatis" | "buka" | "tutup";
+  dayAktif: string;
 };
 type Data = {
   config: Config;
+  day: string;
+  dayAda: boolean;
+  days: string[];
   form: { open: boolean; message: string };
   jumlah: Record<string, number>;
   total: number;
@@ -21,6 +25,7 @@ type Data = {
 
 const KEY = "admin-kode";
 const KONFIRMASI_SEMUA = "HAPUS SEMUA";
+const KONFIRMASI_DAY = "MULAI DAY BARU";
 
 export default function AdminPage() {
   const [kode, setKode] = useState("");
@@ -39,6 +44,11 @@ export default function AdminPage() {
   const [hapusMode, setHapusMode] = useState<"" | "nim" | "semua">("");
   const [nimHapus, setNimHapus] = useState("");
   const [ketik, setKetik] = useState("");
+
+  // day baru (2 langkah)
+  const [dayMode, setDayMode] = useState(false);
+  const [tanggalBaru, setTanggalBaru] = useState("");
+  const [ketikDay, setKetikDay] = useState("");
 
   async function api(path: string, init?: RequestInit, k = kode) {
     const res = await fetch(path, {
@@ -112,6 +122,23 @@ export default function AdminPage() {
     }
   }
 
+  async function aksiDay(body: Record<string, string>) {
+    setBusy(true);
+    setError("");
+    setInfo("");
+    try {
+      const r = await api("/api/admin/day", { method: "POST", body: JSON.stringify(body) });
+      setInfo(r.pesan);
+      setDayMode(false);
+      setKetikDay("");
+      setTanggalBaru("");
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
   function batalHapus() {
     setHapusMode("");
     setKetik("");
@@ -171,6 +198,81 @@ export default function AdminPage() {
       {info && <div className="msg ok">{info}</div>}
 
       <section className="card">
+        <h2 style={{ marginTop: 0 }}>Day</h2>
+        {data.dayAda ? (
+          <p style={{ marginTop: 0 }}>
+            Day aktif: <b>{data.day}</b>. Jawaban peserta masuk ke tab <b>{data.day}</b> di sheet.
+          </p>
+        ) : (
+          <div className="msg warn" style={{ marginTop: 0 }}>
+            Belum ada day aktif. Klik &quot;Mulai day baru&quot; supaya form bisa dipakai.
+          </div>
+        )}
+
+        {!dayMode ? (
+          <div className="row">
+            {data.days.length > 1 && (
+              <div>
+                <label htmlFor="dayAktif" style={{ marginTop: 0 }}>
+                  Ganti day aktif
+                </label>
+                <select
+                  id="dayAktif"
+                  value={data.config.dayAktif}
+                  disabled={busy}
+                  onChange={(e) => simpan({ dayAktif: e.target.value }, `${e.target.value} jadi day aktif.`)}
+                >
+                  {data.days.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button disabled={busy} onClick={() => setDayMode(true)}>
+              Mulai day baru...
+            </button>
+            <button className="secondary" disabled={busy} onClick={() => aksiDay({ aksi: "rekap" })}>
+              Susun ulang Rekap
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="msg warn" style={{ marginTop: 0 }}>
+              Langkah 2 dari 2: tab <b>DAY {data.days.length ? Math.max(...data.days.map((d) => Number(d.replace(/\D/g, "")))) + 1 : 1}</b>{" "}
+              akan dibuat berisi semua peserta dan langsung jadi day aktif.
+              {data.dayAda && ` Data ${data.day} tetap tersimpan di tabnya dan tidak berubah lagi.`}
+            </div>
+            <label htmlFor="tglBaru">Tanggal day baru (opsional, bisa diatur nanti)</label>
+            <input id="tglBaru" type="date" value={tanggalBaru} onChange={(e) => setTanggalBaru(e.target.value)} />
+            <label htmlFor="ketikDay">
+              Ketik <b>{KONFIRMASI_DAY}</b> untuk konfirmasi
+            </label>
+            <input id="ketikDay" value={ketikDay} onChange={(e) => setKetikDay(e.target.value)} autoComplete="off" autoFocus />
+            <div className="row" style={{ marginTop: 12 }}>
+              <button
+                disabled={busy || ketikDay !== KONFIRMASI_DAY}
+                onClick={() => aksiDay({ aksi: "baru", konfirmasi: ketikDay, tanggal: tanggalBaru })}
+              >
+                {busy ? "Membuat..." : "Buat day baru"}
+              </button>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setDayMode(false);
+                  setKetikDay("");
+                }}
+              >
+                Batal
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="card">
         <h2 style={{ marginTop: 0 }}>Status form</h2>
         <div className={`msg ${data.form.open ? "ok" : "warn"}`} style={{ marginTop: 0 }}>
           {data.form.open ? "TERBUKA" : "TERTUTUP"}: {data.form.message}
@@ -197,7 +299,7 @@ export default function AdminPage() {
       </section>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Jadwal H-1</h2>
+        <h2 style={{ marginTop: 0 }}>Jadwal {data.dayAda ? data.day : "day aktif"}</h2>
         <label htmlFor="tgl">Tanggal</label>
         <input id="tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
         <div className="row">
@@ -242,7 +344,7 @@ export default function AdminPage() {
       </section>
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Ringkasan</h2>
+        <h2 style={{ marginTop: 0 }}>Ringkasan {data.dayAda ? data.day : ""}</h2>
         <dl className="info">
           <dt>Total peserta</dt>
           <dd>{data.total}</dd>
@@ -257,7 +359,7 @@ export default function AdminPage() {
       </section>
 
       <section className="card" style={{ borderColor: "var(--err)" }}>
-        <h2 style={{ marginTop: 0, color: "var(--err)" }}>Hapus data</h2>
+        <h2 style={{ marginTop: 0, color: "var(--err)" }}>Hapus data {data.dayAda ? data.day : ""}</h2>
 
         {hapusMode === "" && (
           <>
@@ -279,8 +381,8 @@ export default function AdminPage() {
             </div>
             <label>Hapus semua jawaban</label>
             <p className="muted" style={{ margin: "0 0 8px", fontSize: ".9rem" }}>
-              Mengosongkan DATA FULL kolom E sampai I untuk semua peserta, seluruh riwayat di DAFTAR HADIR DAY, dan semua
-              file bukti. Data peserta (NIM, nama, kelompok) tidak tersentuh.
+              Mengosongkan jawaban semua peserta di tab {data.day || "day aktif"} beserta file buktinya. Day lain, data
+              peserta, dan riwayat di DAFTAR HADIR DAY tidak tersentuh.
             </p>
             <button className="secondary" style={{ color: "var(--err)" }} onClick={() => setHapusMode("semua")}>
               Hapus semua...
@@ -292,7 +394,7 @@ export default function AdminPage() {
           <>
             <div className="msg err" style={{ marginTop: 0 }}>
               {hapusMode === "semua"
-                ? `Langkah 2 dari 2: ini menghapus jawaban ${sudah} peserta, semua riwayat, dan semua file bukti. Tidak bisa dibatalkan.`
+                ? `Langkah 2 dari 2: ini menghapus jawaban ${sudah} peserta di ${data.day} beserta file buktinya. Tidak bisa dibatalkan.`
                 : `Langkah 2 dari 2: jawaban dan file bukti NIM ${nimHapus} akan dihapus. Tidak bisa dibatalkan.`}
             </div>
             <label htmlFor="ketik">

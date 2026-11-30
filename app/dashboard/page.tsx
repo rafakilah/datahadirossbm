@@ -14,7 +14,14 @@ type Peserta = {
   bukti: string;
 };
 type Kelompok = { nama: string; nomor: number; mentor: string[]; line: string; jumlah: number };
-type Data = { form: { open: boolean; message: string }; peserta: Peserta[]; kelompok: Kelompok[] };
+type Data = {
+  day: string;
+  dayAktif: string;
+  days: string[];
+  form: { open: boolean; message: string };
+  peserta: Peserta[];
+  kelompok: Kelompok[];
+};
 
 const STATUS = ["Hadir penuh", "Menyusul", "Meninggalkan lebih awal", "Tidak hadir", "Belum konfirmasi"];
 const statusOf = (p: Peserta) => (STATUS.includes(p.status) ? p.status : "Belum konfirmasi");
@@ -27,12 +34,13 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("");
   const [updated, setUpdated] = useState("");
+  const [pilihDay, setPilihDay] = useState("");
 
-  const load = useCallback(async (k: string) => {
+  const load = useCallback(async (k: string, day = "") => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/dashboard", { headers: { "x-dashboard-kode": k } });
+      const res = await fetch(`/api/dashboard${day ? `?day=${encodeURIComponent(day)}` : ""}`, { headers: { "x-dashboard-kode": k } });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Terjadi kesalahan.");
       setData(json);
@@ -61,9 +69,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!data || !kode) return;
-    const t = setInterval(() => load(kode), 60_000);
+    const t = setInterval(() => load(kode, pilihDay), 60_000);
     return () => clearInterval(t);
-  }, [data, kode, load]);
+  }, [data, kode, load, pilihDay]);
 
   const rows = useMemo(
     () => (data ? data.peserta.filter((p) => !filter || p.kelompok === filter) : []),
@@ -96,7 +104,7 @@ export default function DashboardPage() {
     if (!res.ok) setError(json.error ?? "Gagal.");
     else {
       alert(`${json.ditandai} peserta ditandai Belum konfirmasi.`);
-      load(kode);
+      load(kode, pilihDay);
     }
   }
 
@@ -109,7 +117,7 @@ export default function DashboardPage() {
     const blob = new Blob(["﻿" + lines], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `kehadiran-os-sbm${filter ? "-" + filter.replace(/\s+/g, "-").toLowerCase() : ""}.csv`;
+    a.download = `kehadiran-os-sbm-${data!.day.replace(" ", "").toLowerCase()}${filter ? "-" + filter.replace(/\s+/g, "-").toLowerCase() : ""}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -141,13 +149,36 @@ export default function DashboardPage() {
 
   return (
     <main className="wide">
-      <h1>Dashboard Kehadiran</h1>
+      <h1>Dashboard Kehadiran {data.day && `· ${data.day}`}</h1>
       <p className="sub">
-        {data.form.message} Diperbarui {updated}, otomatis tiap 1 menit.
+        {data.day === data.dayAktif ? `${data.form.message} ` : "Day sebelumnya (arsip). "}Diperbarui {updated}, otomatis tiap 1 menit.
       </p>
       {error && <div className="msg err">{error}</div>}
 
       <div className="row" style={{ marginBottom: 16 }}>
+        {data.days.length > 0 && (
+          <div>
+            <label htmlFor="day" style={{ marginTop: 0 }}>
+              Day
+            </label>
+            <select
+              id="day"
+              value={data.day}
+              onChange={(e) => {
+                const d = e.target.value === data.dayAktif ? "" : e.target.value;
+                setPilihDay(d);
+                load(kode, d);
+              }}
+            >
+              {data.days.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                  {d === data.dayAktif ? " (aktif)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="filter" style={{ marginTop: 0 }}>
             Kelompok
@@ -161,13 +192,13 @@ export default function DashboardPage() {
             ))}
           </select>
         </div>
-        <button className="secondary" onClick={() => load(kode)} disabled={loading}>
+        <button className="secondary" onClick={() => load(kode, pilihDay)} disabled={loading}>
           Muat ulang
         </button>
         <button className="secondary" onClick={exportCsv}>
           Export CSV
         </button>
-        {!data.form.open && (
+        {!data.form.open && data.day === data.dayAktif && (
           <button className="secondary" onClick={tandaiBelum}>
             Tandai belum konfirmasi
           </button>

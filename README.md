@@ -13,10 +13,14 @@ Alamat: https://absensi-os.vercel.app
 
 ## Yang ditulis ke sheet
 
-- `DATA FULL` kolom E sampai I: status, alasan SOP, alasan rinci, jam, link bukti (jawaban terakhir).
-- `DAFTAR HADIR DAY`: satu baris per pengiriman (waktu, NIM, kode OS, nama, kelompok, status, alasan, rinci, jam, bukti).
-- `Rekap`: jumlah per status dan total keseluruhan, dihitung otomatis dengan rumus dari kolom E.
-- Setelah form tutup, tombol "Tandai belum konfirmasi" di dashboard mengisi `Belum konfirmasi` di kolom E untuk yang tidak mengisi.
+- `DAY 1`, `DAY 2`, ...: satu tab per hari, dibuat dari /admin ("Mulai day baru"). Isinya semua peserta
+  (no, kode OS, NIM, nama, kelompok) plus jawaban hari itu: status, alasan SOP, alasan rinci, jam, link bukti,
+  waktu isi. Form selalu menulis ke day aktif; tab day sebelumnya tidak disentuh lagi.
+- `DAFTAR HADIR DAY`: riwayat semua pengiriman dari semua day (kolom K = day).
+- `Rekap`: satu kolom per day, jumlah per status plus total keseluruhan terpisah. Disusun ulang otomatis
+  setiap day baru dibuat.
+- `DATA FULL` hanya dibaca sebagai master peserta (kode OS, NIM, nama).
+- Setelah form tutup, tombol "Tandai belum konfirmasi" di dashboard mengisi `Belum konfirmasi` di tab day aktif.
 
 Kelompok, mentor, dan link LINE dibaca dari tab `Kelompok OS` apa adanya (format menyamping yang sekarang).
 
@@ -33,11 +37,12 @@ Biasanya diatur lewat `/admin`, tapi bisa juga diedit langsung di sheet.
 
 | KEY | Contoh | Keterangan |
 | --- | --- | --- |
-| `tanggal_h1` | `2026-12-06` | Tanggal form dibuka |
+| `tanggal_h1` | `2026-12-06` | Tanggal form day aktif dibuka |
 | `jam_buka` | `07:00` | WIB |
 | `jam_tutup` | `21:00` | WIB, form terkunci otomatis setelah jam ini |
 | `alasan_sop` | `Sakit;Urusan keluarga;Bentrok akademik` | Pisahkan dengan `;`. Kosong = peserta mengetik bebas |
 | `status_form` | `otomatis` | `otomatis` = ikut jadwal, `buka` / `tutup` = dipaksa manual |
+| `day_aktif` | `DAY 2` | Tab tujuan jawaban. Diisi otomatis saat membuat day baru |
 
 Perubahan di tab Config langsung berlaku tanpa deploy ulang.
 
@@ -61,7 +66,7 @@ Perubahan di tab Config langsung berlaku tanpa deploy ulang.
 
 4. **Penyimpanan bukti.** Di Vercel, buka tab Storage, Create Database, pilih Blob, akses **Private**,
    region Singapore, lalu hubungkan ke project ini. Redeploy.
-5. Di `/admin`: isi jadwal dan alasan SOP, klik Buka sekarang, coba isi dengan NIM sendiri, hapus jawaban NIM itu, lalu klik Ikuti jadwal.
+5. Di `/admin`: klik Mulai day baru, isi jadwal dan alasan SOP, klik Buka sekarang, coba isi dengan NIM sendiri, hapus jawaban NIM itu, lalu klik Ikuti jadwal.
 
 ## Jalankan lokal
 

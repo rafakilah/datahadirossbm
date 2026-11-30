@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminValid } from "@/lib/auth";
-import { batchGet, updateValues } from "@/lib/sheets";
+import { simpanConfig } from "@/lib/config";
+import { daftarDay } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ type Body = {
   jamTutup?: string;
   alasanSop?: string[];
   statusForm?: string;
+  dayAktif?: string;
 };
 
 const JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -42,17 +44,15 @@ export async function POST(req: Request) {
     ubah.set("status_form", b.statusForm);
     ubah.set("mode_uji", "tidak");
   }
-  if (ubah.size === 0) return bad("Tidak ada yang diubah.");
 
   try {
-    const [rows] = await batchGet(["Config!A1:B50"]);
-    const out = rows.length ? rows.map((r) => [(r[0] ?? "").toString(), (r[1] ?? "").toString()]) : [["KEY", "VALUE"]];
-    for (const [k, v] of ubah) {
-      const i = out.findIndex((r) => r[0].trim().toLowerCase() === k);
-      if (i >= 0) out[i][1] = v;
-      else out.push([k, v]);
+    if (b.dayAktif !== undefined) {
+      const days = await daftarDay();
+      if (!days.includes(b.dayAktif)) return bad("Tab day itu tidak ada.");
+      ubah.set("day_aktif", b.dayAktif);
     }
-    await updateValues(`Config!A1:B${out.length}`, out);
+    if (ubah.size === 0) return bad("Tidak ada yang diubah.");
+    await simpanConfig(ubah);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error(e);

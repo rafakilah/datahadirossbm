@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { SHEET_DATA, SHEET_LOG, STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
+import { SHEET_LOG, STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
 import { appendValues, updateValues } from "@/lib/sheets";
 
 export const dynamic = "force-dynamic";
@@ -41,10 +41,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { peserta, form } = await loadAll();
+    const { peserta, form, day } = await loadAll();
     if (!form.open) return bad(form.message, 403);
     const p = peserta.find((x) => x.nim === nim);
     if (!p) return bad("NIM tidak terdaftar sebagai peserta OS SBM.", 404);
+    if (!p.row) return bad(`NIM ini belum ada di tab ${day}. Hubungi panitia.`, 409);
 
     let bukti = p.bukti;
     if (status === "Hadir penuh") {
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
       }
       if (file) {
         const ext = TIPE_BOLEH[file.type];
-        const saved = await put(`bukti/${p.nim}/${p.kode || p.nim}.${ext}`, file, {
+        const saved = await put(`bukti/${day.replace(" ", "-")}/${p.nim}/${p.kode || p.nim}.${ext}`, file, {
           access: "private",
           addRandomSuffix: true,
           contentType: file.type,
@@ -79,9 +80,10 @@ export async function POST(req: Request) {
     }
 
     const link = bukti ? `${new URL(req.url).origin}/bukti?p=${encodeURIComponent(bukti)}` : "";
-    await updateValues(`'${SHEET_DATA}'!E${p.row}:I${p.row}`, [[status, alasan, rinci, jam, link]]);
-    await appendValues(`'${SHEET_LOG}'!A:J`, [
-      [nowJakarta().stamp, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link],
+    const waktu = nowJakarta().stamp;
+    await updateValues(`'${day}'!F${p.row}:K${p.row}`, [[status, alasan, rinci, jam, link, waktu]]);
+    await appendValues(`'${SHEET_LOG}'!A:K`, [
+      [waktu, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link, day],
     ]);
     return NextResponse.json({ ok: true, adaBukti: Boolean(bukti) });
   } catch (e) {
