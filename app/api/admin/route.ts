@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { BELUM, STATUS, daftarDay, loadAll, nowJakarta } from "@/lib/data";
 import { adminValid } from "@/lib/auth";
+import { storageAktif } from "@/lib/blob";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
       total: dayAda ? peserta.filter((x) => x.row > 0).length : peserta.length,
       bukti: peserta.filter((p) => p.bukti).length,
       sekarang: nowJakarta().stamp,
-      storageBukti: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+      storageBukti: storageAktif(),
     });
   } catch (e) {
     console.error(e);

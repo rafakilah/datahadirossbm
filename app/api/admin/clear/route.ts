@@ -3,6 +3,7 @@ import { del, list } from "@vercel/blob";
 import { loadAll } from "@/lib/data";
 import { adminValid } from "@/lib/auth";
 import { clearRanges } from "@/lib/sheets";
+import { storageAktif } from "@/lib/blob";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const KONFIRMASI_SEMUA = "HAPUS SEMUA";
 type Body = { scope?: "semua" | "nim"; nim?: string; konfirmasi?: string };
 
 async function hapusBukti(prefix: string): Promise<number> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return 0;
+  if (!storageAktif()) return 0;
   let n = 0;
   let cursor: string | undefined;
   do {

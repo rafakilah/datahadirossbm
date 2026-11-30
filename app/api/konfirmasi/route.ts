@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { SHEET_LOG, STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
 import { appendValues, updateValues } from "@/lib/sheets";
+import { storageAktif } from "@/lib/blob";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
       } else {
         jam = "";
       }
-      const storageSiap = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+      const storageSiap = storageAktif();
       if (file && !storageSiap) return bad("Upload bukti belum aktif. Hubungi panitia.", 503);
       if (storageSiap && status === "Tidak hadir" && !file && !bukti) {
         return bad("Upload bukti (misalnya surat sakit) untuk status Tidak hadir.");

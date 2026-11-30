@@ -29,7 +29,7 @@ Kelompok, mentor, dan link LINE dibaca dari tab `Kelompok OS` apa adanya (format
 Peserta bisa upload foto atau PDF (maks 4 MB; foto besar otomatis dikecilkan di HP). Wajib untuk status
 Tidak hadir, opsional untuk Menyusul dan Meninggalkan lebih awal. File disimpan private di Vercel Blob dan
 hanya bisa dibuka lewat `/bukti?p=...` dengan kode dashboard. Selama Blob store belum dihubungkan
-(env `BLOB_READ_WRITE_TOKEN` kosong), bukti tidak diwajibkan dan upload ditolak dengan pesan yang jelas.
+(env `BLOB_STORE_ID` atau `BLOB_READ_WRITE_TOKEN` kosong), bukti tidak diwajibkan dan upload ditolak dengan pesan yang jelas.
 
 ## Tab Config
 
