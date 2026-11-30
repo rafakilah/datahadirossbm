@@ -1,0 +1,58 @@
+# Konfirmasi Kehadiran OS SBM 2026
+
+Website konfirmasi kehadiran H-1. Peserta mengisi pakai NIM, jawaban langsung masuk ke spreadsheet
+"Database Peserta OS SBM" lewat Google Sheets API. Dibangun dengan Next.js, di-deploy ke Vercel.
+
+| Halaman | Untuk | Isi |
+| --- | --- | --- |
+| `/konfirmasi` | Peserta | Masukkan NIM, cek nama, pilih status, kirim. Bisa diubah selama form buka. |
+| `/dashboard` | Panitia dan mentor | Rekap per status dan per kelompok, daftar yang belum mengisi, export CSV. Masuk pakai kode. |
+
+## Yang ditulis ke sheet
+
+- `DATA FULL` kolom E sampai H: status, alasan SOP, alasan rinci, jam (jawaban terakhir).
+- `DAFTAR HADIR DAY`: satu baris per pengiriman (waktu, NIM, kode OS, nama, kelompok, status, alasan, rinci, jam).
+- Setelah form tutup, tombol "Tandai belum konfirmasi" di dashboard mengisi `Belum konfirmasi` di kolom E untuk yang tidak mengisi.
+
+Kelompok, mentor, dan link LINE dibaca dari tab `Kelompok OS` apa adanya (format menyamping yang sekarang).
+
+## Tab Config (pengganti halaman admin)
+
+| KEY | Contoh | Keterangan |
+| --- | --- | --- |
+| `tanggal_h1` | `2026-12-06` | Tanggal form dibuka |
+| `jam_buka` | `07:00` | WIB |
+| `jam_tutup` | `21:00` | WIB, form terkunci otomatis setelah jam ini |
+| `alasan_sop` | `Sakit;Urusan keluarga;Bentrok akademik` | Pisahkan dengan `;`. Kosong = peserta mengetik bebas |
+| `mode_uji` | `tidak` | Isi `ya` untuk membuka form kapan saja (uji coba H-2). Kembalikan ke `tidak` setelahnya |
+
+Perubahan di tab Config langsung berlaku tanpa deploy ulang.
+
+## Setup (sekali saja)
+
+1. **Service account.** Di [Google Cloud Console](https://console.cloud.google.com/): buat project,
+   aktifkan **Google Sheets API**, lalu buat service account di *IAM & Admin > Service Accounts*.
+   Buka service account itu, tab *Keys*, *Add key > JSON*. File JSON terunduh.
+2. **Share sheet.** Buka spreadsheet "Database Peserta OS SBM", klik *Share*, tambahkan email service
+   account (`...@...iam.gserviceaccount.com`) sebagai **Editor**.
+3. **Deploy ke Vercel.** Import repo ini di [vercel.com/new](https://vercel.com/new), lalu isi
+   Environment Variables:
+
+   | Nama | Isi |
+   | --- | --- |
+   | `SHEET_ID` | `1zq2T7cb4YfeptCpY45ti00YJgBLdYL_sfH2aNFb_L5Q` |
+   | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | `client_email` dari file JSON |
+   | `GOOGLE_PRIVATE_KEY` | `private_key` dari file JSON, termasuk baris BEGIN/END |
+   | `DASHBOARD_KODE` | Kode bebas untuk masuk dashboard |
+
+4. Isi tab Config, set `mode_uji` ke `ya`, coba isi dengan NIM sendiri, cek sheet, lalu kembalikan ke `tidak`.
+
+## Jalankan lokal
+
+```bash
+cp .env.example .env.local   # lalu isi nilainya
+npm install
+npm run dev
+```
+
+Buka http://localhost:3000/konfirmasi.
