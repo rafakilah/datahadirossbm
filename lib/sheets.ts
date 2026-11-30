@@ -67,3 +67,7 @@ export async function appendValues(range: string, values: Grid): Promise<void> {
     { method: "POST", body: JSON.stringify({ values }) },
   );
 }
+
+export async function clearRanges(ranges: string[]): Promise<void> {
+  await call(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges }) });
+}

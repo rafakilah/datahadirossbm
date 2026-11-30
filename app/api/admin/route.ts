@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { BELUM, STATUS, loadAll, nowJakarta } from "@/lib/data";
+import { adminValid } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  if (!adminValid(req)) return NextResponse.json({ error: "Password admin salah." }, { status: 401 });
+  try {
+    const { peserta, config, form } = await loadAll();
+    const jumlah: Record<string, number> = Object.fromEntries([...STATUS, BELUM].map((s) => [s, 0]));
+    for (const p of peserta) jumlah[(STATUS as readonly string[]).includes(p.status) ? p.status : BELUM]++;
+    return NextResponse.json({
+      config,
+      form: { open: form.open, message: form.message },
+      jumlah,
+      total: peserta.length,
+      bukti: peserta.filter((p) => p.bukti).length,
+      sekarang: nowJakarta().stamp,
+      storageBukti: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Gagal membaca data." }, { status: 500 });
+  }
+}

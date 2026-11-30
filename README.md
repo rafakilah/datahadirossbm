@@ -7,6 +7,9 @@ Website konfirmasi kehadiran H-1. Peserta mengisi pakai NIM, jawaban langsung ma
 | --- | --- | --- |
 | `/konfirmasi` | Peserta | Masukkan NIM, cek nama, pilih status, kirim. Bisa diubah selama form buka. |
 | `/dashboard` | Panitia dan mentor | Rekap per status dan per kelompok, daftar yang belum mengisi, export CSV. Masuk pakai kode. |
+| `/admin` | Koordinator | Buka/tutup form, atur jadwal dan alasan SOP, hapus data (2 langkah). Masuk pakai password admin. |
+
+Alamat: https://absensi-os.vercel.app
 
 ## Yang ditulis ke sheet
 
@@ -24,7 +27,9 @@ Tidak hadir, opsional untuk Menyusul dan Meninggalkan lebih awal. File disimpan 
 hanya bisa dibuka lewat `/bukti?p=...` dengan kode dashboard. Selama Blob store belum dihubungkan
 (env `BLOB_READ_WRITE_TOKEN` kosong), bukti tidak diwajibkan dan upload ditolak dengan pesan yang jelas.
 
-## Tab Config (pengganti halaman admin)
+## Tab Config
+
+Biasanya diatur lewat `/admin`, tapi bisa juga diedit langsung di sheet.
 
 | KEY | Contoh | Keterangan |
 | --- | --- | --- |
@@ -32,7 +37,7 @@ hanya bisa dibuka lewat `/bukti?p=...` dengan kode dashboard. Selama Blob store 
 | `jam_buka` | `07:00` | WIB |
 | `jam_tutup` | `21:00` | WIB, form terkunci otomatis setelah jam ini |
 | `alasan_sop` | `Sakit;Urusan keluarga;Bentrok akademik` | Pisahkan dengan `;`. Kosong = peserta mengetik bebas |
-| `mode_uji` | `tidak` | Isi `ya` untuk membuka form kapan saja (uji coba H-2). Kembalikan ke `tidak` setelahnya |
+| `status_form` | `otomatis` | `otomatis` = ikut jadwal, `buka` / `tutup` = dipaksa manual |
 
 Perubahan di tab Config langsung berlaku tanpa deploy ulang.
 
@@ -52,10 +57,11 @@ Perubahan di tab Config langsung berlaku tanpa deploy ulang.
    | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | `client_email` dari file JSON |
    | `GOOGLE_PRIVATE_KEY` | `private_key` dari file JSON, termasuk baris BEGIN/END |
    | `DASHBOARD_KODE` | Kode bebas untuk masuk dashboard |
+   | `ADMIN_KODE` | Password halaman admin |
 
 4. **Penyimpanan bukti.** Di Vercel, buka tab Storage, Create Database, pilih Blob, akses **Private**,
    region Singapore, lalu hubungkan ke project ini. Redeploy.
-5. Isi tab Config, set `mode_uji` ke `ya`, coba isi dengan NIM sendiri, cek sheet, lalu kembalikan ke `tidak`.
+5. Di `/admin`: isi jadwal dan alasan SOP, klik Buka sekarang, coba isi dengan NIM sendiri, hapus jawaban NIM itu, lalu klik Ikuti jadwal.
 
 ## Jalankan lokal
 

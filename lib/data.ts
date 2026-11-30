@@ -36,7 +36,8 @@ export type Config = {
   jamBuka: string; // HH:mm
   jamTutup: string; // HH:mm
   alasanSop: string[];
-  modeUji: boolean;
+  /** otomatis = ikut jadwal; buka/tutup = dipaksa dari halaman admin */
+  statusForm: "otomatis" | "buka" | "tutup";
 };
 
 export type FormState = { open: boolean; message: string; config: Config };
@@ -63,6 +64,13 @@ function isPlaceholder(v: string) {
   return v === "" || v.startsWith("(");
 }
 
+function parseStatusForm(v: string, modeUji: string): Config["statusForm"] {
+  const s = v.trim().toLowerCase();
+  if (s === "buka" || s === "tutup") return s;
+  // kompatibel dengan versi lama: mode_uji = ya berarti form dibuka paksa
+  return /^(ya|yes|true|1)$/i.test(modeUji.trim()) ? "buka" : "otomatis";
+}
+
 export function parseConfig(g: Grid): Config {
   const kv = new Map<string, string>();
   for (const row of g) {
@@ -80,7 +88,7 @@ export function parseConfig(g: Grid): Config {
           .split(";")
           .map((s) => s.trim())
           .filter(Boolean),
-    modeUji: /^(ya|yes|true|1)$/i.test(kv.get("mode_uji") ?? ""),
+    statusForm: parseStatusForm(kv.get("status_form") ?? "", kv.get("mode_uji") ?? ""),
   };
 }
 
@@ -177,7 +185,8 @@ export function nowJakarta(d = new Date()) {
 }
 
 export function formState(config: Config, d = new Date()): FormState {
-  if (config.modeUji) return { open: true, message: "Mode uji coba aktif", config };
+  if (config.statusForm === "buka") return { open: true, message: "Form dibuka oleh panitia.", config };
+  if (config.statusForm === "tutup") return { open: false, message: "Form sedang ditutup oleh panitia.", config };
   if (!config.tanggalH1) {
     return { open: false, message: "Form belum dijadwalkan.", config };
   }
