@@ -3,11 +3,8 @@
 import { useEffect, useState } from "react";
 
 type Config = {
-  tanggalH1: string;
-  jamBuka: string;
-  jamTutup: string;
   alasanSop: string[];
-  statusForm: "otomatis" | "buka" | "tutup";
+  statusForm: "buka" | "tutup";
   dayAktif: string;
 };
 type Data = {
@@ -35,9 +32,6 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
 
   // form pengaturan
-  const [tanggal, setTanggal] = useState("");
-  const [jamBuka, setJamBuka] = useState("07:00");
-  const [jamTutup, setJamTutup] = useState("21:00");
   const [alasan, setAlasan] = useState("");
 
   // hapus data (2 langkah)
@@ -47,7 +41,7 @@ export default function AdminPage() {
 
   // day baru (2 langkah)
   const [dayMode, setDayMode] = useState(false);
-  const [tanggalBaru, setTanggalBaru] = useState("");
+  const [nomorBaru, setNomorBaru] = useState("");
   const [ketikDay, setKetikDay] = useState("");
 
   async function api(path: string, init?: RequestInit, k = kode) {
@@ -66,9 +60,6 @@ export default function AdminPage() {
     try {
       const d: Data = await api("/api/admin", undefined, k);
       setData(d);
-      setTanggal(d.config.tanggalH1);
-      setJamBuka(d.config.jamBuka);
-      setJamTutup(d.config.jamTutup);
       setAlasan(d.config.alasanSop.join("\n"));
       try {
         sessionStorage.setItem(KEY, k);
@@ -131,7 +122,7 @@ export default function AdminPage() {
       setInfo(r.pesan);
       setDayMode(false);
       setKetikDay("");
-      setTanggalBaru("");
+      setNomorBaru("");
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -230,7 +221,14 @@ export default function AdminPage() {
                 </select>
               </div>
             )}
-            <button disabled={busy} onClick={() => setDayMode(true)}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                const next = data.days.length ? Math.max(...data.days.map((d) => Number(d.replace(/\D/g, "")))) + 1 : 1;
+                setNomorBaru(String(next));
+                setDayMode(true);
+              }}
+            >
               Mulai day baru...
             </button>
             <button className="secondary" disabled={busy} onClick={() => aksiDay({ aksi: "rekap" })}>
@@ -240,20 +238,26 @@ export default function AdminPage() {
         ) : (
           <>
             <div className="msg warn" style={{ marginTop: 0 }}>
-              Langkah 2 dari 2: tab <b>DAY {data.days.length ? Math.max(...data.days.map((d) => Number(d.replace(/\D/g, "")))) + 1 : 1}</b>{" "}
-              akan dibuat berisi semua peserta dan langsung jadi day aktif.
+              Langkah 2 dari 2: tab <b>DAY {nomorBaru || "?"}</b> akan dibuat berisi semua peserta dan langsung jadi day
+              aktif. Form tetap tertutup sampai kamu klik Buka form.
               {data.dayAda && ` Data ${data.day} tetap tersimpan di tabnya dan tidak berubah lagi.`}
             </div>
-            <label htmlFor="tglBaru">Tanggal day baru (opsional, bisa diatur nanti)</label>
-            <input id="tglBaru" type="date" value={tanggalBaru} onChange={(e) => setTanggalBaru(e.target.value)} />
+            <label htmlFor="nomorBaru">Nomor day</label>
+            <input
+              id="nomorBaru"
+              inputMode="numeric"
+              maxLength={2}
+              value={nomorBaru}
+              onChange={(e) => setNomorBaru(e.target.value.replace(/\D/g, ""))}
+            />
             <label htmlFor="ketikDay">
               Ketik <b>{KONFIRMASI_DAY}</b> untuk konfirmasi
             </label>
             <input id="ketikDay" value={ketikDay} onChange={(e) => setKetikDay(e.target.value)} autoComplete="off" autoFocus />
             <div className="row" style={{ marginTop: 12 }}>
               <button
-                disabled={busy || ketikDay !== KONFIRMASI_DAY}
-                onClick={() => aksiDay({ aksi: "baru", konfirmasi: ketikDay, tanggal: tanggalBaru })}
+                disabled={busy || ketikDay !== KONFIRMASI_DAY || !nomorBaru || data.days.includes(`DAY ${Number(nomorBaru)}`)}
+                onClick={() => aksiDay({ aksi: "baru", konfirmasi: ketikDay, nomor: nomorBaru })}
               >
                 {busy ? "Membuat..." : "Buat day baru"}
               </button>
@@ -278,48 +282,20 @@ export default function AdminPage() {
           {data.form.open ? "TERBUKA" : "TERTUTUP"}: {data.form.message}
         </div>
         <div className="row">
-          <button disabled={busy || sf === "buka"} onClick={() => simpan({ statusForm: "buka" }, "Form dibuka sekarang.")}>
-            Buka sekarang
-          </button>
-          <button disabled={busy || sf === "tutup"} onClick={() => simpan({ statusForm: "tutup" }, "Form ditutup sekarang.")}>
-            Tutup sekarang
+          <button disabled={busy || sf === "buka" || !data.dayAda} onClick={() => simpan({ statusForm: "buka" }, "Form dibuka.")}>
+            Buka form
           </button>
           <button
             className="secondary"
-            disabled={busy || sf === "otomatis"}
-            onClick={() => simpan({ statusForm: "otomatis" }, "Form kembali mengikuti jadwal.")}
+            disabled={busy || sf === "tutup"}
+            onClick={() => simpan({ statusForm: "tutup" }, "Form ditutup.")}
           >
-            Ikuti jadwal
+            Tutup form
           </button>
         </div>
         <p className="muted" style={{ marginBottom: 0, fontSize: ".9rem" }}>
-          Mode sekarang: <b>{sf === "otomatis" ? "ikuti jadwal" : sf === "buka" ? "dibuka manual" : "ditutup manual"}</b>.
-          Buka atau tutup manual berlaku sampai kamu klik &quot;Ikuti jadwal&quot;.
+          Form hanya terbuka kalau kamu klik Buka form, dan tetap terbuka sampai kamu klik Tutup form.
         </p>
-      </section>
-
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>Jadwal {data.dayAda ? data.day : "day aktif"}</h2>
-        <label htmlFor="tgl">Tanggal</label>
-        <input id="tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-        <div className="row">
-          <div>
-            <label htmlFor="buka">Jam buka (WIB)</label>
-            <input id="buka" type="time" value={jamBuka} onChange={(e) => setJamBuka(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="tutup">Jam tutup (WIB)</label>
-            <input id="tutup" type="time" value={jamTutup} onChange={(e) => setJamTutup(e.target.value)} />
-          </div>
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <button
-            disabled={busy}
-            onClick={() => simpan({ tanggalH1: tanggal, jamBuka, jamTutup }, "Jadwal disimpan.")}
-          >
-            Simpan jadwal
-          </button>
-        </div>
       </section>
 
       <section className="card">

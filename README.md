@@ -7,13 +7,13 @@ Website konfirmasi kehadiran H-1. Peserta mengisi pakai NIM, jawaban langsung ma
 | --- | --- | --- |
 | `/konfirmasi` | Peserta | Masukkan NIM, cek nama, pilih status, kirim. Bisa diubah selama form buka. |
 | `/dashboard` | Panitia dan mentor | Rekap per status dan per kelompok, daftar yang belum mengisi, export CSV. Masuk pakai kode. |
-| `/admin` | Koordinator | Buka/tutup form, atur jadwal dan alasan SOP, hapus data (2 langkah). Masuk pakai password admin. |
+| `/admin` | Koordinator | Mulai day baru, buka/tutup form, atur alasan SOP, hapus data (2 langkah). Masuk pakai password admin. |
 
 Alamat: https://absensi-os.vercel.app
 
 ## Yang ditulis ke sheet
 
-- `DAY 1`, `DAY 2`, ...: satu tab per hari, dibuat dari /admin ("Mulai day baru"). Isinya semua peserta
+- `DAY 1`, `DAY 2`, ...: satu tab per hari, dibuat dari /admin ("Mulai day baru", nomor day bisa dipilih). Isinya semua peserta
   (no, kode OS, NIM, nama, kelompok) plus jawaban hari itu: status, alasan SOP, alasan rinci, jam, link bukti,
   waktu isi. Form selalu menulis ke day aktif; tab day sebelumnya tidak disentuh lagi.
 - `DAFTAR HADIR DAY`: riwayat semua pengiriman dari semua day (kolom K = day).
@@ -37,11 +37,8 @@ Biasanya diatur lewat `/admin`, tapi bisa juga diedit langsung di sheet.
 
 | KEY | Contoh | Keterangan |
 | --- | --- | --- |
-| `tanggal_h1` | `2026-12-06` | Tanggal form day aktif dibuka |
-| `jam_buka` | `07:00` | WIB |
-| `jam_tutup` | `21:00` | WIB, form terkunci otomatis setelah jam ini |
 | `alasan_sop` | `Sakit;Urusan keluarga;Bentrok akademik` | Pisahkan dengan `;`. Kosong = peserta mengetik bebas |
-| `status_form` | `otomatis` | `otomatis` = ikut jadwal, `buka` / `tutup` = dipaksa manual |
+| `status_form` | `tutup` | `buka` atau `tutup`. Form hanya dibuka/ditutup manual dari /admin, tidak ada jadwal jam |
 | `day_aktif` | `DAY 2` | Tab tujuan jawaban. Diisi otomatis saat membuat day baru |
 
 Perubahan di tab Config langsung berlaku tanpa deploy ulang.
@@ -66,7 +63,7 @@ Perubahan di tab Config langsung berlaku tanpa deploy ulang.
 
 4. **Penyimpanan bukti.** Di Vercel, buka tab Storage, Create Database, pilih Blob, akses **Private**,
    region Singapore, lalu hubungkan ke project ini. Redeploy.
-5. Di `/admin`: klik Mulai day baru, isi jadwal dan alasan SOP, klik Buka sekarang, coba isi dengan NIM sendiri, hapus jawaban NIM itu, lalu klik Ikuti jadwal.
+5. Di `/admin`: klik Mulai day baru, isi alasan SOP, klik Buka form, coba isi dengan NIM sendiri, hapus jawaban NIM itu, lalu klik Tutup form.
 
 ## Jalankan lokal
 

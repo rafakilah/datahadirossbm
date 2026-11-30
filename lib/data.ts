@@ -43,12 +43,9 @@ export type Kelompok = {
 };
 
 export type Config = {
-  tanggalH1: string; // YYYY-MM-DD, kosong kalau belum diisi
-  jamBuka: string; // HH:mm
-  jamTutup: string; // HH:mm
   alasanSop: string[];
-  /** otomatis = ikut jadwal; buka/tutup = dipaksa dari halaman admin */
-  statusForm: "otomatis" | "buka" | "tutup";
+  /** dibuka/ditutup manual dari halaman admin */
+  statusForm: "buka" | "tutup";
   /** nama tab day yang sedang aktif, misalnya "DAY 2" */
   dayAktif: string;
 };
@@ -57,31 +54,15 @@ export type FormState = { open: boolean; message: string; config: Config };
 
 const cell = (g: Grid, r: number, c: number) => (g[r]?.[c] ?? "").toString().trim();
 
-function normJam(v: string, fallback: string): string {
-  const m = /^(\d{1,2})[:.](\d{2})/.exec(v.trim());
-  if (!m) return fallback;
-  return `${m[1].padStart(2, "0")}:${m[2]}`;
-}
-
-function normTanggal(v: string): string {
-  const s = v.trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
-  // Locale Indonesia menampilkan tanggal sebagai dd/mm/yyyy
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return "";
-}
-
 function isPlaceholder(v: string) {
   return v === "" || v.startsWith("(");
 }
 
 function parseStatusForm(v: string, modeUji: string): Config["statusForm"] {
   const s = v.trim().toLowerCase();
-  if (s === "buka" || s === "tutup") return s;
-  // kompatibel dengan versi lama: mode_uji = ya berarti form dibuka paksa
-  return /^(ya|yes|true|1)$/i.test(modeUji.trim()) ? "buka" : "otomatis";
+  if (s === "buka") return "buka";
+  // kompatibel dengan versi lama: mode_uji = ya berarti form dibuka
+  return !s && /^(ya|yes|true|1)$/i.test(modeUji.trim()) ? "buka" : "tutup";
 }
 
 export function parseConfig(g: Grid): Config {
@@ -92,9 +73,6 @@ export function parseConfig(g: Grid): Config {
   }
   const alasanRaw = kv.get("alasan_sop") ?? "";
   return {
-    tanggalH1: normTanggal(kv.get("tanggal_h1") ?? ""),
-    jamBuka: normJam(kv.get("jam_buka") ?? "", "07:00"),
-    jamTutup: normJam(kv.get("jam_tutup") ?? "", "21:00"),
     alasanSop: isPlaceholder(alasanRaw)
       ? []
       : alasanRaw
@@ -205,24 +183,13 @@ export function nowJakarta(d = new Date()) {
   return { tanggal, jam, stamp: `${tanggal} ${jam}:${parts.second}` };
 }
 
-export function formState(config: Config, dayAda = true, d = new Date()): FormState {
+/** Form hanya dibuka dan ditutup manual dari halaman admin. */
+export function formState(config: Config, dayAda = true): FormState {
   if (!config.dayAktif || !dayAda) {
     return { open: false, message: "Belum ada day aktif. Panitia perlu memulai day di halaman admin.", config };
   }
-  if (config.statusForm === "buka") return { open: true, message: "Form dibuka oleh panitia.", config };
-  if (config.statusForm === "tutup") return { open: false, message: "Form sedang ditutup oleh panitia.", config };
-  if (!config.tanggalH1) {
-    return { open: false, message: "Form belum dijadwalkan.", config };
-  }
-  const now = nowJakarta(d);
-  const jadwal = `${config.tanggalH1}, pukul ${config.jamBuka} sampai ${config.jamTutup} WIB`;
-  if (now.tanggal < config.tanggalH1 || (now.tanggal === config.tanggalH1 && now.jam < config.jamBuka)) {
-    return { open: false, message: `Form belum dibuka. Jadwal: ${jadwal}.`, config };
-  }
-  if (now.tanggal > config.tanggalH1 || now.jam >= config.jamTutup) {
-    return { open: false, message: "Form sudah ditutup.", config };
-  }
-  return { open: true, message: `Form dibuka sampai pukul ${config.jamTutup} WIB.`, config };
+  if (config.statusForm === "buka") return { open: true, message: `Form ${config.dayAktif} sedang dibuka.`, config };
+  return { open: false, message: "Form sedang ditutup.", config };
 }
 
 /** Tab day yang ada di spreadsheet, urut DAY 1, DAY 2, ... */

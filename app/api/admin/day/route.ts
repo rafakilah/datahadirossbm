@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { adminValid } from "@/lib/auth";
 import { simpanConfig } from "@/lib/config";
 import { loadAll } from "@/lib/data";
-import { buatDayBaru, susunRekap } from "@/lib/days";
+import { DayAdaError, buatDayBaru, susunRekap } from "@/lib/days";
 
 export const dynamic = "force-dynamic";
 
-type Body = { aksi?: "baru" | "rekap"; tanggal?: string; konfirmasi?: string };
+type Body = { aksi?: "baru" | "rekap"; nomor?: number | string; konfirmasi?: string };
 
 /**
- * aksi "baru": buat tab DAY berikutnya, jadikan day aktif, form kembali ikut jadwal.
+ * aksi "baru": buat tab DAY (nomor bebas, default berikutnya), jadikan day aktif, form ditutup dulu.
  * Day sebelumnya tidak diubah. Butuh konfirmasi teks "MULAI DAY BARU".
  * aksi "rekap": susun ulang tab Rekap.
  */
@@ -23,18 +23,19 @@ export async function POST(req: Request) {
     }
     if (b.aksi !== "baru") return bad("Aksi tidak dikenal.");
     if (b.konfirmasi !== "MULAI DAY BARU") return bad('Ketik "MULAI DAY BARU" untuk konfirmasi.');
-    if (b.tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(b.tanggal)) return bad("Format tanggal harus YYYY-MM-DD.");
+    const nomor = b.nomor === undefined || b.nomor === "" ? undefined : Number(b.nomor);
+    if (nomor !== undefined && (!Number.isInteger(nomor) || nomor < 1 || nomor > 99)) return bad("Nomor day harus 1 sampai 99.");
 
     const { peserta, kelompok } = await loadAll();
-    const title = await buatDayBaru(peserta, kelompok);
+    const title = await buatDayBaru(peserta, kelompok, nomor);
     const ubah = new Map<string, string>([
       ["day_aktif", title],
-      ["status_form", "otomatis"],
+      ["status_form", "tutup"],
     ]);
-    if (b.tanggal) ubah.set("tanggal_h1", b.tanggal);
     await simpanConfig(ubah);
-    return NextResponse.json({ ok: true, day: title, pesan: `${title} dibuat dan jadi day aktif.` });
+    return NextResponse.json({ ok: true, day: title, pesan: `${title} dibuat dan jadi day aktif. Form masih tertutup; klik Buka form kalau sudah siap.` });
   } catch (e) {
+    if (e instanceof DayAdaError) return bad(`${e.title} sudah ada. Pilih nomor lain.`, 409);
     console.error(e);
     return bad("Gagal membuat day baru.", 500);
   }

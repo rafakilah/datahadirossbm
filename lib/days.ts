@@ -14,12 +14,19 @@ function colLetter(index: number): string {
   return s;
 }
 
-/** Buat tab "DAY N" berikutnya berisi semua peserta, dengan kolom jawaban kosong. */
-export async function buatDayBaru(peserta: Peserta[], kelompok: Kelompok[]): Promise<string> {
+export class DayAdaError extends Error {
+  constructor(public title: string) {
+    super(`${title} sudah ada`);
+  }
+}
+
+/** Buat tab "DAY N" (default: nomor berikutnya) berisi semua peserta, dengan kolom jawaban kosong. */
+export async function buatDayBaru(peserta: Peserta[], kelompok: Kelompok[], nomor?: number): Promise<string> {
   const meta = await spreadsheetMeta();
   const days = meta.sheets.map((s) => s.properties.title).filter(isDayTitle);
-  const n = days.reduce((m, t) => Math.max(m, dayNumber(t)), 0) + 1;
+  const n = nomor ?? days.reduce((m, t) => Math.max(m, dayNumber(t)), 0) + 1;
   const title = `DAY ${n}`;
+  if (days.includes(title)) throw new DayAdaError(title);
   const urutKelompok = new Map(kelompok.map((k) => [k.nama, k.nomor]));
   const baris = [...peserta]
     .sort(
