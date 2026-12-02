@@ -111,7 +111,7 @@ export default function KonfirmasiPage() {
             inputMode="numeric"
             autoComplete="off"
             maxLength={8}
-            placeholder="contoh: 19726007"
+            placeholder="contoh: 19726120"
             value={nim}
             onChange={(e) => setNim(e.target.value.replace(/\D/g, ""))}
           />
