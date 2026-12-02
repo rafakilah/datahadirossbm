@@ -56,15 +56,16 @@ export async function buatDayBaru(peserta: Peserta[], kelompok: Kelompok[], nomo
     },
   ]);
   await updateValues(`'${title}'!A1:K${baris.length + 1}`, [DAY_HEADER, ...baris]);
-  await susunRekap();
+  await susunRekap(kelompok.map((k) => k.nama));
   return title;
 }
 
 /**
  * Tab "Rekap": satu kolom per day. Baris status dihitung dengan COUNTIF dari kolom F tab day,
- * total keseluruhan dibuat terpisah di bawahnya.
+ * total keseluruhan dibuat terpisah di bawahnya, lalu tabel total per kelompok
+ * (COUNTIFS kelompok x status) untuk tiap day.
  */
-export async function susunRekap(): Promise<void> {
+export async function susunRekap(kelompok: string[]): Promise<void> {
   const meta = await spreadsheetMeta();
   // Locale Indonesia (dan sebagian besar Eropa) memakai ; sebagai pemisah argumen rumus
   const sep = /^(en|ja|zh|ko|th)(_|$)/.test(meta.properties.locale) ? "," : ";";
@@ -105,13 +106,63 @@ export async function susunRekap(): Promise<void> {
     baris("Sudah konfirmasi", kolom.map((k) => k.sudah)),
   ];
 
-  const sid = rekap.properties.sheetId;
-  await batchUpdate([{ updateCells: { range: { sheetId: sid }, fields: "userEnteredValue,userEnteredFormat" } }]);
-  await updateValues(`Rekap!A1:${colLetter(lebar - 1)}${grid.length}`, grid, "USER_ENTERED");
+  // Tabel total per kelompok (mulai baris 16): A kelompok, B anggota, lalu 5 kolom status per day.
+  const STATUS_KEL = [...STATUS, BELUM];
+  const KEL_TITLE = 15; // index baris (0-based)
+  const KEL_HEAD1 = KEL_TITLE + 1; // nama day
+  const KEL_HEAD2 = KEL_TITLE + 2; // nama status
+  const kelStart = KEL_HEAD2 + 2; // nomor baris sheet (1-based) kelompok pertama
+  const terakhir = days[days.length - 1];
+  const lebarKel = 2 + days.length * STATUS_KEL.length;
+  const lebarTotal = Math.max(lebar, lebarKel);
+  const pad = (r: string[]) => [...r, ...Array(Math.max(0, lebarTotal - r.length)).fill("")];
+  const kelGrid: string[][] = [];
+  if (days.length && kelompok.length) {
+    kelGrid.push(pad(["TOTAL PER KELOMPOK"]));
+    kelGrid.push(pad(["", "", ...days.flatMap((d) => STATUS_KEL.map((_, j) => (j === 0 ? d : "")))]));
+    kelGrid.push(pad(["KELOMPOK", "ANGGOTA", ...days.flatMap(() => STATUS_KEL)]));
+    kelompok.forEach((k, i) => {
+      const r = kelStart + i;
+      const cells = [k, `=COUNTIF('${terakhir}'!$E$${DAY_START_ROW}:$E${sep}$A${r})`];
+      days.forEach((d, di) => {
+        const c0 = 2 + di * STATUS_KEL.length;
+        STATUS.forEach((_, j) => {
+          const head = `${colLetter(c0 + j)}$${KEL_HEAD2 + 1}`;
+          cells.push(`=COUNTIFS('${d}'!$E$${DAY_START_ROW}:$E${sep}$A${r}${sep}'${d}'!$F$${DAY_START_ROW}:$F${sep}${head})`);
+        });
+        // belum = anggota dikurangi yang sudah memilih salah satu status
+        cells.push(`=$B${r}-SUM(${colLetter(c0)}${r}:${colLetter(c0 + STATUS.length - 1)}${r})`);
+      });
+      kelGrid.push(pad(cells));
+    });
+    const rAkhir = kelStart + kelompok.length - 1;
+    kelGrid.push(
+      pad([
+        "TOTAL",
+        ...Array.from({ length: lebarKel - 1 }, (_, j) => `=SUM(${colLetter(j + 1)}${kelStart}:${colLetter(j + 1)}${rAkhir})`),
+      ]),
+    );
+  }
+  const semua = [...grid.map(pad), ...(kelGrid.length ? [pad([]), pad([]), ...kelGrid] : [])];
 
-  const header = (row: number) => ({
+  const sid = rekap.properties.sheetId;
+  await batchUpdate([
+    {
+      updateSheetProperties: {
+        properties: {
+          sheetId: sid,
+          gridProperties: { rowCount: semua.length + 5, columnCount: Math.max(lebarTotal + 1, 4) },
+        },
+        fields: "gridProperties.rowCount,gridProperties.columnCount",
+      },
+    },
+    { updateCells: { range: { sheetId: sid }, fields: "userEnteredValue,userEnteredFormat" } },
+  ]);
+  await updateValues(`Rekap!A1:${colLetter(lebarTotal - 1)}${semua.length}`, semua, "USER_ENTERED");
+
+  const header = (row: number, w = lebar) => ({
     repeatCell: {
-      range: { sheetId: sid, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: 0, endColumnIndex: lebar },
+      range: { sheetId: sid, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: 0, endColumnIndex: w },
       cell: {
         userEnteredFormat: {
           textFormat: { bold: true },
@@ -122,9 +173,9 @@ export async function susunRekap(): Promise<void> {
     },
   });
   const solid = { style: "SOLID" };
-  const border = (r0: number, r1: number) => ({
+  const border = (r0: number, r1: number, w = lebar) => ({
     updateBorders: {
-      range: { sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: 0, endColumnIndex: lebar },
+      range: { sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: 0, endColumnIndex: w },
       top: solid,
       bottom: solid,
       left: solid,
@@ -145,6 +196,35 @@ export async function susunRekap(): Promise<void> {
     header(10),
     border(2, 8),
     border(10, 13),
+    ...(kelGrid.length
+      ? [
+          {
+            repeatCell: {
+              range: { sheetId: sid, startRowIndex: KEL_TITLE, endRowIndex: KEL_TITLE + 1, startColumnIndex: 0, endColumnIndex: 1 },
+              cell: { userEnteredFormat: { textFormat: { bold: true } } },
+              fields: "userEnteredFormat.textFormat",
+            },
+          },
+          header(KEL_HEAD1, lebarKel),
+          header(KEL_HEAD2, lebarKel),
+          header(KEL_HEAD2 + 1 + kelompok.length, lebarKel),
+          border(KEL_HEAD1, KEL_HEAD2 + 2 + kelompok.length, lebarKel),
+          {
+            repeatCell: {
+              range: { sheetId: sid, startRowIndex: KEL_HEAD2, endRowIndex: KEL_HEAD2 + 1, startColumnIndex: 1, endColumnIndex: lebarKel },
+              cell: { userEnteredFormat: { wrapStrategy: "WRAP", horizontalAlignment: "CENTER", verticalAlignment: "MIDDLE" } },
+              fields: "userEnteredFormat.wrapStrategy,userEnteredFormat.horizontalAlignment,userEnteredFormat.verticalAlignment",
+            },
+          },
+          {
+            updateDimensionProperties: {
+              range: { sheetId: sid, dimension: "COLUMNS", startIndex: 1, endIndex: lebarKel },
+              properties: { pixelSize: 100 },
+              fields: "pixelSize",
+            },
+          },
+        ]
+      : []),
     {
       updateDimensionProperties: {
         range: { sheetId: sid, dimension: "COLUMNS", startIndex: 0, endIndex: 1 },

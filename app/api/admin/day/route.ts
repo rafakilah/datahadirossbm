@@ -18,7 +18,8 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as Body;
   try {
     if (b.aksi === "rekap") {
-      await susunRekap();
+      const { kelompok } = await loadAll();
+      await susunRekap(kelompok.map((k) => k.nama));
       return NextResponse.json({ ok: true, pesan: "Tab Rekap disusun ulang." });
     }
     if (b.aksi !== "baru") return bad("Aksi tidak dikenal.");

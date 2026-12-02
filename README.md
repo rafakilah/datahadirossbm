@@ -9,7 +9,7 @@ Website konfirmasi kehadiran H-1. Peserta mengisi pakai NIM, jawaban langsung ma
 | `/dashboard` | Panitia dan mentor | Rekap per status dan per kelompok, daftar yang belum mengisi, export CSV. Masuk pakai kode. |
 | `/admin` | Koordinator | Mulai day baru, buka/tutup form, atur alasan SOP, hapus data (2 langkah). Masuk pakai password admin. |
 
-Alamat: https://absensi-os.vercel.app
+Alamat: https://pendataan-peserta.vercel.app
 
 ## Yang ditulis ke sheet
 
@@ -17,7 +17,8 @@ Alamat: https://absensi-os.vercel.app
   (no, kode OS, NIM, nama, kelompok) plus jawaban hari itu: status, alasan SOP, alasan rinci, jam, link bukti,
   waktu isi. Form selalu menulis ke day aktif; tab day sebelumnya tidak disentuh lagi.
 - `DAFTAR HADIR DAY`: riwayat semua pengiriman dari semua day (kolom K = day).
-- `Rekap`: satu kolom per day, jumlah per status plus total keseluruhan terpisah. Disusun ulang otomatis
+- `Rekap`: satu kolom per day, jumlah per status, total keseluruhan, dan tabel total per kelompok
+  (rumus COUNTIFS bawaan Sheets). Disusun ulang otomatis
   setiap day baru dibuat.
 - `DATA FULL` hanya dibaca sebagai master peserta (kode OS, NIM, nama).
 - Setelah form tutup, tombol "Tandai belum konfirmasi" di dashboard mengisi `Belum konfirmasi` di tab day aktif.
