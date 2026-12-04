@@ -113,6 +113,20 @@ export default function AdminPage() {
     }
   }
 
+  async function rapikanLog() {
+    setBusy(true);
+    setError("");
+    setInfo("");
+    try {
+      const r = await api("/api/admin/log", { method: "POST" });
+      setInfo(r.pesan);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function aksiDay(body: Record<string, string>) {
     setBusy(true);
     setError("");
@@ -233,6 +247,9 @@ export default function AdminPage() {
             </button>
             <button className="secondary" disabled={busy} onClick={() => aksiDay({ aksi: "rekap" })}>
               Susun ulang Rekap
+            </button>
+            <button className="secondary" disabled={busy} onClick={rapikanLog}>
+              Rapikan duplikat log
             </button>
           </div>
         ) : (

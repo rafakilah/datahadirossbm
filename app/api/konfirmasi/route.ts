@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { SHEET_LOG, STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
-import { appendValues, updateValues } from "@/lib/sheets";
+import { STATUS, loadAll, nowJakarta, type Status } from "@/lib/data";
+import { updateValues } from "@/lib/sheets";
+import { tulisLog } from "@/lib/log";
 import { storageAktif } from "@/lib/blob";
 
 export const dynamic = "force-dynamic";
@@ -80,12 +81,15 @@ export async function POST(req: Request) {
       }
     }
 
+    // Tombol kirim ditekan berkali-kali dengan isi yang sama: tidak perlu ditulis ulang.
+    const sama =
+      !file && p.status === status && p.alasan === alasan && p.rinci === rinci && p.jam === jam && p.bukti === bukti;
+    if (sama) return NextResponse.json({ ok: true, adaBukti: Boolean(bukti), sama: true });
+
     const link = bukti ? `${new URL(req.url).origin}/bukti?p=${encodeURIComponent(bukti)}` : "";
     const waktu = nowJakarta().stamp;
     await updateValues(`'${day}'!F${p.row}:K${p.row}`, [[status, alasan, rinci, jam, link, waktu]]);
-    await appendValues(`'${SHEET_LOG}'!A:K`, [
-      [waktu, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link, day],
-    ]);
+    await tulisLog([waktu, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link, day], p.nim, day);
     return NextResponse.json({ ok: true, adaBukti: Boolean(bukti) });
   } catch (e) {
     console.error(e);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 type Jawaban = { status: string; alasan: string; rinci: string; jam: string };
 type JawabanTersimpan = Jawaban & { adaBukti: boolean };
@@ -40,6 +40,7 @@ export default function KonfirmasiPage() {
   const [error, setError] = useState("");
   const [sukses, setSukses] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const mengirim = useRef(false);
 
   async function cari(e: React.FormEvent) {
     e.preventDefault();
@@ -68,7 +69,9 @@ export default function KonfirmasiPage() {
 
   async function kirim(e: React.FormEvent) {
     e.preventDefault();
-    if (!data) return;
+    // Kunci langsung (sinkron): ketukan kedua sebelum tombol sempat nonaktif tidak ikut terkirim.
+    if (!data || mengirim.current) return;
+    mengirim.current = true;
     setError("");
     setSukses("");
     setLoading(true);
@@ -90,9 +93,20 @@ export default function KonfirmasiPage() {
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      mengirim.current = false;
       setLoading(false);
     }
   }
+
+  const tersimpan = data?.peserta.jawaban;
+  // Jawaban di layar sama dengan yang tersimpan: tombol kirim dimatikan supaya tidak dikirim ulang.
+  const belumBerubah =
+    !!tersimpan?.status &&
+    !file &&
+    tersimpan.status === form.status &&
+    (tersimpan.alasan ?? "") === form.alasan &&
+    (tersimpan.rinci ?? "") === form.rinci &&
+    (tersimpan.jam ?? "") === form.jam;
 
   const bukanHadir = form.status !== "" && form.status !== "Hadir penuh";
   const butuhJam = BUTUH_JAM.includes(form.status);
@@ -148,7 +162,7 @@ export default function KonfirmasiPage() {
           ) : (
             <form onSubmit={kirim}>
               {data.peserta.jawaban.status && (
-                <div className="msg">Jawaban tersimpan: {data.peserta.jawaban.status}. Kirim lagi untuk mengubah.</div>
+                <div className="msg">Jawaban tersimpan: {data.peserta.jawaban.status}. Ubah isian di bawah lalu kirim kalau mau mengganti.</div>
               )}
               <label>Status kehadiran</label>
               <div className="radios">
@@ -213,8 +227,8 @@ export default function KonfirmasiPage() {
               )}
 
               <div style={{ marginTop: 16 }}>
-                <button type="submit" disabled={loading || !form.status || (buktiWajib && !file)}>
-                  {loading ? "Menyimpan..." : "Kirim konfirmasi"}
+                <button type="submit" disabled={loading || belumBerubah || !form.status || (buktiWajib && !file)}>
+                  {loading ? "Menyimpan..." : belumBerubah ? "Sudah tersimpan" : "Kirim konfirmasi"}
                 </button>
               </div>
               {sukses && <div className="msg ok">{sukses}</div>}
