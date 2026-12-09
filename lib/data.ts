@@ -224,7 +224,25 @@ export async function loadAll(opts: { day?: string } = {}) {
       if (!String(e).includes("Unable to parse range")) throw e;
     }
   }
-  const peserta = parsePeserta(data, kelompok, dayGrid);
+  const aktif = await daftarAktif();
+  // Peserta = yang ada di PESERTA AKTIF, ditambah siapa pun yang memang ada di tab day yang dibaca
+  // (supaya arsip day lama tetap utuh walau ada peserta yang sudah tidak aktif).
+  const peserta = parsePeserta(data, kelompok, dayGrid).filter((p) => !aktif || aktif.has(p.nim) || p.row > 0);
   const aktifAda = day === config.dayAktif ? dayAda : true;
-  return { peserta, kelompok, config, day, dayAda, form: formState(config, aktifAda) };
+  return { peserta, kelompok, config, day, dayAda, aktif, form: formState(config, aktifAda) };
+}
+
+/**
+ * NIM di tab PESERTA AKTIF (kolom B). Kalau tab itu tidak ada atau kosong, hasilnya null
+ * dan semua peserta di DATA FULL dianggap aktif.
+ */
+export async function daftarAktif(): Promise<Set<string> | null> {
+  try {
+    const [g] = await batchGet(["'PESERTA AKTIF'!B2:B1000"]);
+    const nims = g.map((r) => (r[0] ?? "").toString().trim()).filter((n) => /^\d{8}$/.test(n));
+    return nims.length ? new Set(nims) : null;
+  } catch (e) {
+    if (String(e).includes("Unable to parse range")) return null;
+    throw e;
+  }
 }

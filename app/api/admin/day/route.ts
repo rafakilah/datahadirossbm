@@ -27,8 +27,13 @@ export async function POST(req: Request) {
     const nomor = b.nomor === undefined || b.nomor === "" ? undefined : Number(b.nomor);
     if (nomor !== undefined && (!Number.isInteger(nomor) || nomor < 1 || nomor > 99)) return bad("Nomor day harus 1 sampai 99.");
 
-    const { peserta, kelompok } = await loadAll();
-    const title = await buatDayBaru(peserta, kelompok, nomor);
+    const { peserta, kelompok, aktif } = await loadAll();
+    // Day baru hanya berisi peserta aktif (tab PESERTA AKTIF), bukan sisa peserta day lama.
+    const title = await buatDayBaru(
+      peserta.filter((p) => !aktif || aktif.has(p.nim)),
+      kelompok,
+      nomor,
+    );
     const ubah = new Map<string, string>([
       ["day_aktif", title],
       ["status_form", "tutup"],
