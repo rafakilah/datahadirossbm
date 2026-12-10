@@ -16,9 +16,10 @@ Alamat: https://pendataan-peserta.vercel.app
 - `DAY 1`, `DAY 2`, ...: satu tab per hari, dibuat dari /admin ("Mulai day baru", nomor day bisa dipilih). Isinya semua peserta
   (no, kode OS, NIM, nama, kelompok) plus jawaban hari itu: status, alasan SOP, alasan rinci, jam, link bukti,
   waktu isi. Form selalu menulis ke day aktif; tab day sebelumnya tidak disentuh lagi.
-- `DAFTAR HADIR DAY`: satu baris per NIM per day (kolom K = day), berisi jawaban terakhir. Kirim ulang
-  menimpa baris itu, bukan menambah baris baru; kiriman dengan isi sama tidak ditulis ulang. Sisa dobel
-  (kiriman yang benar-benar bersamaan) bisa dirapikan dari /admin, otomatis dengan tab backup.
+- `DAFTAR HADIR DAY 5`, `DAFTAR HADIR DAY 6`, ...: log per day, satu baris per NIM berisi jawaban terakhir.
+  Kirim ulang menimpa baris itu; isi yang sama tidak ditulis ulang. Tab log dibuat otomatis saat day
+  baru dimulai (atau saat jawaban pertama masuk). Kalau log gagal ditulis, jawaban tetap aman di tab day.
+  Sisa dobel bisa dirapikan dari /admin (otomatis membuat tab backup).
 - `Rekap`: satu kolom per day, jumlah per status, total keseluruhan, dan tabel total per kelompok
   (rumus COUNTIFS bawaan Sheets). Disusun ulang otomatis
   setiap day baru dibuat.

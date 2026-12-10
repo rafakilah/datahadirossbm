@@ -89,7 +89,13 @@ export async function POST(req: Request) {
     const link = bukti ? `${new URL(req.url).origin}/bukti?p=${encodeURIComponent(bukti)}` : "";
     const waktu = nowJakarta().stamp;
     await updateValues(`'${day}'!F${p.row}:K${p.row}`, [[status, alasan, rinci, jam, link, waktu]]);
-    await tulisLog([waktu, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link, day], p.nim, day);
+    // Jawaban sudah aman di tab day. Log hanya catatan tambahan: kalau gagal, jangan bilang
+    // "gagal menyimpan" ke peserta (nanti mereka mengirim ulang berkali-kali).
+    try {
+      await tulisLog([waktu, p.nim, p.kode, p.nama, p.kelompok, status, alasan, rinci, jam, link, day], p.nim, day);
+    } catch (e) {
+      console.error("Gagal menulis log", day, p.nim, e);
+    }
     return NextResponse.json({ ok: true, adaBukti: Boolean(bukti) });
   } catch (e) {
     console.error(e);

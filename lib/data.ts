@@ -6,7 +6,6 @@ export type Status = (typeof STATUS)[number];
 export const BELUM = "Belum konfirmasi";
 
 export const SHEET_DATA = "DATA FULL";
-export const SHEET_LOG = "DAFTAR HADIR DAY";
 /** Baris pertama data peserta di DATA FULL (baris 1 judul, baris 2 sampai 3 kosong). */
 export const DATA_START_ROW = 4;
 

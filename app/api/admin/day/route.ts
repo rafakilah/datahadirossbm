@@ -3,6 +3,7 @@ import { adminValid } from "@/lib/auth";
 import { simpanConfig } from "@/lib/config";
 import { loadAll } from "@/lib/data";
 import { DayAdaError, buatDayBaru, susunRekap } from "@/lib/days";
+import { pastikanLog } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
       kelompok,
       nomor,
     );
+    await pastikanLog(title); // tab "DAFTAR HADIR <day>" ikut dibuat
     const ubah = new Map<string, string>([
       ["day_aktif", title],
       ["status_form", "tutup"],
